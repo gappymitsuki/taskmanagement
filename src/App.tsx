@@ -1,14 +1,19 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import Sidebar from './components/Sidebar'
 import Header from './components/Header'
 import TaskListView from './components/TaskListView'
 import CalendarView from './components/CalendarView'
+import BoardView from './components/BoardView'
 import TaskDetailPanel from './components/TaskDetailPanel'
 import NewTaskModal from './components/NewTaskModal'
+import DataManagementModal from './components/DataManagementModal'
+import CommandPalette from './components/CommandPalette'
+import HelpOverlay from './components/HelpOverlay'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
+import { useDarkMode } from './hooks/useDarkMode'
 import { Task, TaskFilter } from './types/task'
 
-export type ViewType = 'today' | 'upcoming' | 'inbox' | 'high-priority' | 'completed' | 'project' | 'tag' | 'calendar'
+export type ViewType = 'today' | 'upcoming' | 'inbox' | 'high-priority' | 'completed' | 'project' | 'tag' | 'calendar' | 'board'
 
 function App() {
   const [currentView, setCurrentView] = useState<ViewType>('today')
@@ -16,8 +21,14 @@ function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [isNewTaskModalOpen, setIsNewTaskModalOpen] = useState(false)
+  const [isDataManagementOpen, setIsDataManagementOpen] = useState(false)
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false)
+  const [isHelpOpen, setIsHelpOpen] = useState(false)
   const [selectedProject, setSelectedProject] = useState<string | null>(null)
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
+
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const { isDark, toggleDarkMode } = useDarkMode()
 
   // Keyboard shortcuts
   useKeyboardShortcuts({
@@ -25,6 +36,9 @@ function App() {
     onViewToday: () => handleViewChange('today'),
     onViewUpcoming: () => handleViewChange('upcoming'),
     onViewInbox: () => handleViewChange('inbox'),
+    onCommandPalette: () => setIsCommandPaletteOpen(true),
+    onHelp: () => setIsHelpOpen(true),
+    onSearch: () => searchInputRef.current?.focus(),
   })
 
   const handleViewChange = (view: ViewType, project?: string, tag?: string) => {
@@ -64,11 +78,15 @@ function App() {
   }
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-gray-50">
+    <div className="h-screen flex flex-col overflow-hidden bg-gray-50 dark:bg-gray-900">
       {/* Header */}
       <Header
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        onSettingsClick={() => setIsDataManagementOpen(true)}
+        searchInputRef={searchInputRef}
+        isDark={isDark}
+        onToggleDarkMode={toggleDarkMode}
       />
 
       <div className="flex flex-1 overflow-hidden">
@@ -86,6 +104,12 @@ function App() {
             <CalendarView
               onTaskClick={setSelectedTask}
               searchQuery={searchQuery}
+            />
+          ) : currentView === 'board' ? (
+            <BoardView
+              filter={filter}
+              searchQuery={searchQuery}
+              onTaskClick={setSelectedTask}
             />
           ) : (
             <TaskListView
@@ -117,6 +141,25 @@ function App() {
           initialTag={selectedTag}
         />
       )}
+
+      {/* Data Management Modal */}
+      {isDataManagementOpen && (
+        <DataManagementModal onClose={() => setIsDataManagementOpen(false)} />
+      )}
+
+      {/* Command Palette */}
+      {isCommandPaletteOpen && (
+        <CommandPalette
+          onClose={() => setIsCommandPaletteOpen(false)}
+          onNavigate={handleViewChange}
+          onNewTask={() => setIsNewTaskModalOpen(true)}
+          onFocusSearch={() => searchInputRef.current?.focus()}
+          onOpenDataManagement={() => setIsDataManagementOpen(true)}
+        />
+      )}
+
+      {/* Help Overlay */}
+      {isHelpOpen && <HelpOverlay onClose={() => setIsHelpOpen(false)} />}
     </div>
   )
 }

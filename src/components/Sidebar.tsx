@@ -7,6 +7,7 @@ import {
   Folder,
   Tag,
   CalendarDays,
+  Columns,
 } from 'lucide-react'
 import { useProjects, useTags, useTaskStats } from '../hooks/useTasks'
 import { ViewType } from '../App'
@@ -119,6 +120,18 @@ export default function Sidebar({
               <CheckCircle2 className="w-5 h-5" />
               <span className="flex-1 text-left">Completed</span>
               <span className="text-xs text-gray-400">{stats.completed}</span>
+            </button>
+
+            <button
+              onClick={() => onViewChange('board')}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-colors ${
+                isActive('board')
+                  ? 'bg-primary-50 text-primary-700'
+                  : 'text-gray-700 hover:bg-gray-100'
+              }`}
+            >
+              <Columns className="w-5 h-5" />
+              <span className="flex-1 text-left">Board</span>
             </button>
 
             <button

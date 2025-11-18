@@ -6,6 +6,8 @@ interface KeyboardShortcutHandlers {
   onViewToday?: () => void
   onViewUpcoming?: () => void
   onViewInbox?: () => void
+  onCommandPalette?: () => void
+  onHelp?: () => void
 }
 
 /**
@@ -26,6 +28,20 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers) {
           // This will be handled by the input component itself
           return
         }
+        return
+      }
+
+      // Command Palette: Cmd/Ctrl+K
+      if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
+        event.preventDefault()
+        handlers.onCommandPalette?.()
+        return
+      }
+
+      // Help: Shift+?
+      if (event.shiftKey && event.key === '?') {
+        event.preventDefault()
+        handlers.onHelp?.()
         return
       }
 

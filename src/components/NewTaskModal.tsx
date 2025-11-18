@@ -21,6 +21,7 @@ export default function NewTaskModal({ onClose, initialProject, initialTag }: Ne
   const [project, setProject] = useState(initialProject || '')
   const [tagsString, setTagsString] = useState(initialTag || '')
   const [estimateMinutes, setEstimateMinutes] = useState('')
+  const [repeatRule, setRepeatRule] = useState<string>('')
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
 
@@ -49,6 +50,7 @@ export default function NewTaskModal({ onClose, initialProject, initialTag }: Ne
         project: project.trim() || null,
         tags: parseTagsString(tagsString),
         estimateMinutes: estimateMinutes ? parseInt(estimateMinutes) : null,
+        repeatRule: repeatRule || null,
       })
 
       onClose()
@@ -214,23 +216,42 @@ export default function NewTaskModal({ onClose, initialProject, initialTag }: Ne
             />
           </div>
 
-          {/* Time Estimate */}
-          <div>
-            <label
-              htmlFor="estimateMinutes"
-              className="block text-sm font-medium text-gray-700 mb-1"
-            >
-              Time Estimate (minutes)
-            </label>
-            <input
-              id="estimateMinutes"
-              type="number"
-              min="0"
-              value={estimateMinutes}
-              onChange={(e) => setEstimateMinutes(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500"
-              placeholder="e.g. 30"
-            />
+          {/* Time Estimate and Repeat */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="estimateMinutes"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
+                Time Estimate (minutes)
+              </label>
+              <input
+                id="estimateMinutes"
+                type="number"
+                min="0"
+                value={estimateMinutes}
+                onChange={(e) => setEstimateMinutes(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                placeholder="e.g. 30"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="repeatRule" className="block text-sm font-medium text-gray-700 mb-1">
+                Repeat
+              </label>
+              <select
+                id="repeatRule"
+                value={repeatRule}
+                onChange={(e) => setRepeatRule(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="">No repeat</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            </div>
           </div>
 
           {/* Actions */}

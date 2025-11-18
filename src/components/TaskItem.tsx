@@ -1,7 +1,8 @@
 import { Task } from '../types/task'
-import { updateTask } from '../db/tasksDb'
+import { updateTask, getTask } from '../db/tasksDb'
 import { formatDate, getDateColorClass } from '../utils/dateHelpers'
 import { getPriorityColorClass, getPriorityLabel } from '../utils/taskParser'
+import { createNextRecurringTask } from '../utils/recurrence'
 import { CheckCircle2, Circle, Pin, Clock } from 'lucide-react'
 
 interface TaskItemProps {
@@ -12,9 +13,19 @@ interface TaskItemProps {
 export default function TaskItem({ task, onClick }: TaskItemProps) {
   const handleToggleComplete = async (e: React.MouseEvent) => {
     e.stopPropagation()
-    await updateTask(task.id, {
-      status: task.status === 'done' ? 'todo' : 'done',
-    })
+
+    const newStatus = task.status === 'done' ? 'todo' : 'done'
+
+    // Update the task status
+    await updateTask(task.id, { status: newStatus })
+
+    // If marking as done and task has a repeat rule, create next instance
+    if (newStatus === 'done' && task.repeatRule) {
+      const updatedTask = await getTask(task.id)
+      if (updatedTask) {
+        await createNextRecurringTask(updatedTask)
+      }
+    }
   }
 
   const isDone = task.status === 'done'

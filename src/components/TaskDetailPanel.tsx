@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Task, TaskStatus, TaskPriority } from '../types/task'
-import { updateTask, deleteTask } from '../db/tasksDb'
+import { updateTask, deleteTask, getTask } from '../db/tasksDb'
 import { useSubtasks } from '../hooks/useTasks'
 import { useEscapeKey } from '../hooks/useKeyboardShortcuts'
+import { useTaskTimer } from '../hooks/useTaskTimer'
 import {
   X,
   Calendar,
@@ -14,6 +15,7 @@ import {
   Play,
   CheckCircle2,
   Timer,
+  Repeat,
 } from 'lucide-react'
 import { formatDateLong, formatTimeEstimate } from '../utils/dateHelpers'
 import {
@@ -21,6 +23,7 @@ import {
   getStatusLabel,
   parseTagsString,
 } from '../utils/taskParser'
+import { createNextRecurringTask, getRepeatRuleLabel } from '../utils/recurrence'
 
 interface TaskDetailPanelProps {
   task: Task
@@ -32,8 +35,14 @@ export default function TaskDetailPanel({ task, onClose, onUpdate }: TaskDetailP
   const [isEditing, setIsEditing] = useState(false)
   const [editedTask, setEditedTask] = useState(task)
   const subtasks = useSubtasks(task.id)
+  const { isRunning, elapsedDisplay, startTimer, stopTimer } = useTaskTimer(task.id)
 
   useEscapeKey(onClose)
+
+  // Update editedTask when task prop changes (e.g., after timer updates actualMinutes)
+  useEffect(() => {
+    setEditedTask(task)
+  }, [task])
 
   const handleSave = async () => {
     const updated = await updateTask(task.id, editedTask)
@@ -52,7 +61,17 @@ export default function TaskDetailPanel({ task, onClose, onUpdate }: TaskDetailP
 
   const handleStatusChange = async (status: TaskStatus) => {
     const updated = await updateTask(task.id, { status })
-    if (updated) onUpdate(updated)
+    if (updated) {
+      onUpdate(updated)
+
+      // If marking as done and task has a repeat rule, create next instance
+      if (status === 'done' && updated.repeatRule) {
+        const latestTask = await getTask(task.id)
+        if (latestTask) {
+          await createNextRecurringTask(latestTask)
+        }
+      }
+    }
   }
 
   const handleTogglePin = async () => {
@@ -60,14 +79,17 @@ export default function TaskDetailPanel({ task, onClose, onUpdate }: TaskDetailP
     if (updated) onUpdate(updated)
   }
 
-  // FUTURE FEATURE: Time tracking
-  // This would start/stop a timer and update actualMinutes
-  const handleStartTimer = () => {
-    // TODO: Implement time tracking
-    // - Store start time in localStorage or task
-    // - Create a timer that updates every minute
-    // - Update actualMinutes when stopped
-    console.log('Time tracking feature - to be implemented')
+  const handleToggleTimer = async () => {
+    if (isRunning) {
+      await stopTimer()
+      // Refresh the task data to show updated actualMinutes
+      const updatedTask = await getTask(task.id)
+      if (updatedTask) {
+        onUpdate(updatedTask)
+      }
+    } else {
+      startTimer()
+    }
   }
 
   return (
@@ -294,6 +316,31 @@ export default function TaskDetailPanel({ task, onClose, onUpdate }: TaskDetailP
             )}
           </div>
 
+          {/* Repeat Rule */}
+          <div className="flex items-center gap-3">
+            <Repeat className="w-5 h-5 text-gray-400" />
+            <span className="text-sm text-gray-600 w-24">Repeat</span>
+            {isEditing ? (
+              <select
+                value={editedTask.repeatRule || ''}
+                onChange={(e) =>
+                  setEditedTask({
+                    ...editedTask,
+                    repeatRule: e.target.value || null,
+                  })
+                }
+                className="flex-1 border border-gray-300 rounded px-2 py-1 text-sm"
+              >
+                <option value="">No repeat</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            ) : (
+              <span className="text-sm">{getRepeatRuleLabel(task.repeatRule)}</span>
+            )}
+          </div>
+
           {/* Actual Time (if tracked) */}
           {task.actualMinutes && (
             <div className="flex items-center gap-3">
@@ -332,16 +379,36 @@ export default function TaskDetailPanel({ task, onClose, onUpdate }: TaskDetailP
           </div>
         )}
 
-        {/* FUTURE FEATURE: Time Tracking */}
+        {/* Time Tracking */}
         <div className="mb-6">
-          <button
-            onClick={handleStartTimer}
-            className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition-colors"
-            title="Time tracking feature - coming soon"
-          >
-            <Timer className="w-4 h-4" />
-            <span className="text-sm font-medium">Start Timer (Coming Soon)</span>
-          </button>
+          <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="text-sm font-medium text-gray-700">Time Tracking</h4>
+              {isRunning && (
+                <span className="text-lg font-mono font-semibold text-primary-600">
+                  {elapsedDisplay}
+                </span>
+              )}
+            </div>
+            <button
+              onClick={handleToggleTimer}
+              className={`w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors ${
+                isRunning
+                  ? 'bg-red-600 text-white hover:bg-red-700'
+                  : 'bg-primary-600 text-white hover:bg-primary-700'
+              }`}
+            >
+              <Timer className="w-4 h-4" />
+              <span className="text-sm font-medium">
+                {isRunning ? 'Stop Timer' : 'Start Timer'}
+              </span>
+            </button>
+            {task.actualMinutes && !isRunning && (
+              <div className="mt-2 text-xs text-gray-600 text-center">
+                Total tracked: {formatTimeEstimate(task.actualMinutes)}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Actions */}
